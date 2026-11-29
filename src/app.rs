@@ -285,12 +285,12 @@ impl Bar {
         let pool = pool?;
         self.snapshot_answer = answer;
         self.install(pool, false);
-        if self.config.sort == "recent" && !self.config.select_current && self.rows.len() > 1 {
-            // Activity order can put the row you are in on top; Enter should
-            // still go somewhere else, so open on the next row.
-            let on_current = self.current_key.as_ref().is_some_and(|key| &self.pool[self.rows[0].item].key == key);
-            if on_current {
-                self.selected = 1;
+        if self.config.sort == "recent" && !self.config.select_current {
+            // Activity order can put the row you are in anywhere near the top;
+            // Enter should still go somewhere else, so open on the first row
+            // that is not the current one.
+            if let Some(at) = self.rows.iter().position(|row| Some(&self.pool[row.item].key) != self.current_key.as_ref()) {
+                self.selected = at;
             }
         }
         if self.config.select_current {
