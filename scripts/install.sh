@@ -17,7 +17,7 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd) || exit 1
 cd "$ROOT" || exit 1
 BIN_DIR="$ROOT/bin"
 TARGET="$BIN_DIR/herdr-bar"
-REPO_URL="https://github.com/jeffarese/herdr-bar"
+REPO_URL="https://github.com/shatteredeagle/herdr-bar"
 
 say() { printf 'herdr-bar: %s\n' "$*" >&2; }
 
