@@ -524,6 +524,23 @@ impl Bar {
             }
         }
         recent.sort_by_key(|entry| entry.0);
+        if self.config.sort == "recent" {
+            // Activity order: rows you need to answer first, then newest
+            // activity first. Rows visited through the bar no longer jump the
+            // queue; what counts is when the work last moved.
+            let mut all: Vec<usize> = recent.iter().map(|(_, item)| *item).collect();
+            all.extend(rest.iter().copied());
+            all.sort_by(|&a, &b| {
+                let (a, b) = (&self.pool[a], &self.pool[b]);
+                let key = |item: &Item| (item.kind == KIND_ACTION, item.kind == KIND_SPACE, item.status != "blocked", -item.activity);
+                key(a).cmp(&key(b)).then_with(|| a.workspace_label.cmp(&b.workspace_label)).then_with(|| a.title.cmp(&b.title))
+            });
+            if let Some(current) = current {
+                let at = all.len().min(1);
+                all.insert(at, current);
+            }
+            return all;
+        }
         rest.sort_by(|&a, &b| {
             let (a, b) = (&self.pool[a], &self.pool[b]);
             let key = |item: &Item| (item.kind == KIND_ACTION, item.kind == KIND_SPACE, item.status_rank());
@@ -2361,6 +2378,29 @@ mod tests {
         assert_eq!(t.bar.rows.len(), sessions + 3);
         assert!(kinds(&t.bar)[..sessions].iter().all(|kind| *kind != KIND_ACTION));
         assert_eq!(titles(&t.bar)[sessions..], ["Open servers", "Broken servers", "Weekly digest"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn recent_sort_orders_by_last_activity_not_status() {
+        let snapshot = pyjson::loads(
+            r#"{"workspaces": [{"workspace_id": "w1", "label": "a", "focused": true}],
+                "tabs": [{"tab_id": "w1:t1", "workspace_id": "w1", "label": "old", "number": 1},
+                         {"tab_id": "w1:t2", "workspace_id": "w1", "label": "mid", "number": 2},
+                         {"tab_id": "w1:t3", "workspace_id": "w1", "label": "new", "number": 3},
+                         {"tab_id": "w1:t4", "workspace_id": "w1", "label": "cur", "number": 4}],
+                "panes": [{"pane_id": "w1:p1", "tab_id": "w1:t1", "workspace_id": "w1", "tokens": {"sort_key": "000000000010"}},
+                          {"pane_id": "w1:p2", "tab_id": "w1:t2", "workspace_id": "w1", "tokens": {"sort_key": "000000000020"}},
+                          {"pane_id": "w1:p3", "tab_id": "w1:t3", "workspace_id": "w1", "tokens": {"sort_key": "000000000030"}},
+                          {"pane_id": "w1:p4", "tab_id": "w1:t4", "workspace_id": "w1", "tokens": {"sort_key": "000000000040"}}],
+                "agents": [], "focused_tab_id": "w1:t4", "focused_pane_id": "w1:p4"}"#,
+        )
+        .unwrap();
+        let mut config = Config::default();
+        config.sort = "recent";
+        let t = bar_with(snapshot, config, Recents::new(None));
+        // Newest activity first, the current tab never first.
+        assert_eq!(titles(&t.bar)[..4], ["new", "cur", "mid", "old"]);
     }
 
     #[cfg(unix)]

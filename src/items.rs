@@ -63,6 +63,9 @@ pub struct Item {
     pub detail_field: isize,
     /// The plugin and action ids an action row invokes.
     pub plugin_action: Option<(String, String)>,
+    /// Last activity of the tab's panes in epoch minutes (the `sort_key`
+    /// token the radar plugin publishes), 0 when unknown.
+    pub activity: i64,
 }
 
 pub struct ItemInit {
@@ -133,6 +136,7 @@ impl Item {
             prepared,
             detail_field,
             plugin_action: None,
+            activity: 0,
         }
     }
 
@@ -526,6 +530,21 @@ pub fn build_items(snapshot: &Value) -> Vec<Item> {
                 focused: workspace.get("focused").truthy(),
                 extra_terms: vec!["space".into(), "workspace".into(), branch],
             }));
+        }
+    }
+    // Last activity per tab: the newest `sort_key` token among its panes.
+    let mut activity_by_tab: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+    for pane in panes {
+        let stamp = pane.get("tokens").get("sort_key").as_str().and_then(|k| k.trim().parse::<i64>().ok()).unwrap_or(0);
+        let tab_id = pane.get("tab_id");
+        if stamp > 0 && tab_id.truthy() {
+            let entry = activity_by_tab.entry(pyjson::py_str(tab_id)).or_insert(0);
+            *entry = (*entry).max(stamp);
+        }
+    }
+    for item in items.iter_mut() {
+        if let Some(tab_id) = &item.tab_id {
+            item.activity = activity_by_tab.get(tab_id).copied().unwrap_or(0);
         }
     }
     items

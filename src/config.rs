@@ -37,6 +37,9 @@ pub struct Config {
     /// `"list"`, the flat alt-tab order, or `"tree"`: rows grouped under
     /// their workspace.
     pub layout: &'static str,
+    /// `"status"` (blocked, done, working, idle, then workspace order) or
+    /// `"recent"`: blocked first, then most recent activity first.
+    pub sort: &'static str,
 }
 
 /// Python's `int(value)` for whatever JSON put there; None where it raises.
@@ -110,6 +113,7 @@ impl Config {
             select_current: get("select_current").map(|v| v.is_true()).unwrap_or(false),
             follow_new_sessions: get("follow_new_sessions").map(|v| v.is_true()).unwrap_or(false),
             actions,
+            sort: if get("sort").and_then(|v| v.as_str()) == Some("recent") { "recent" } else { "status" },
             layout: if get("layout").and_then(|v| v.as_str()) == Some("tree") { "tree" } else { "list" },
         }
     }
@@ -206,6 +210,13 @@ mod tests {
             pyjson::loads(r#"{"layout": "tree", "workspaces": false}"#).unwrap().as_dict().unwrap(),
         );
         assert!(tree_without.wants_workspaces(2));
+    }
+
+    #[test]
+    fn sort_takes_only_recent() {
+        assert_eq!(Config::default().sort, "status");
+        assert_eq!(with("sort", "\"recent\"").sort, "recent");
+        assert_eq!(with("sort", "\"bogus\"").sort, "status");
     }
 
     #[test]
