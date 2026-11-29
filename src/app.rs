@@ -285,6 +285,14 @@ impl Bar {
         let pool = pool?;
         self.snapshot_answer = answer;
         self.install(pool, false);
+        if self.config.sort == "recent" && !self.config.select_current && self.rows.len() > 1 {
+            // Activity order can put the row you are in on top; Enter should
+            // still go somewhere else, so open on the next row.
+            let on_current = self.current_key.as_ref().is_some_and(|key| &self.pool[self.rows[0].item].key == key);
+            if on_current {
+                self.selected = 1;
+            }
+        }
         if self.config.select_current {
             // Open on the row you are in instead of the one you came from.
             // The order stays alt-tab's: that row follows the recent ones.
@@ -530,15 +538,14 @@ impl Bar {
             // queue; what counts is when the work last moved.
             let mut all: Vec<usize> = recent.iter().map(|(_, item)| *item).collect();
             all.extend(rest.iter().copied());
+            // The row you are in sorts like any other (it is usually the
+            // newest); bootstrap keeps the cursor off it instead.
+            all.extend(current);
             all.sort_by(|&a, &b| {
                 let (a, b) = (&self.pool[a], &self.pool[b]);
                 let key = |item: &Item| (item.kind == KIND_ACTION, item.kind == KIND_SPACE, item.status != "blocked", -item.activity);
                 key(a).cmp(&key(b)).then_with(|| a.workspace_label.cmp(&b.workspace_label)).then_with(|| a.title.cmp(&b.title))
             });
-            if let Some(current) = current {
-                let at = all.len().min(1);
-                all.insert(at, current);
-            }
             return all;
         }
         rest.sort_by(|&a, &b| {
@@ -2399,8 +2406,10 @@ mod tests {
         let mut config = Config::default();
         config.sort = "recent";
         let t = bar_with(snapshot, config, Recents::new(None));
-        // Newest activity first, the current tab never first.
-        assert_eq!(titles(&t.bar)[..4], ["new", "cur", "mid", "old"]);
+        // Newest activity first, the current row included; the cursor opens
+        // one below it so Enter still goes somewhere else.
+        assert_eq!(titles(&t.bar)[..4], ["cur", "new", "mid", "old"]);
+        assert_eq!(t.bar.selected, 1);
     }
 
     #[cfg(unix)]

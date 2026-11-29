@@ -4,7 +4,8 @@
 
 - Add `"sort": "recent"`, which lists blocked agents first and then every row by
   last activity (radar's per-pane `sort_key`), instead of by status, so idle
-  sessions no longer sit between the ones you are working in.
+  sessions no longer sit between the ones you are working in. The row you
+  are in sorts like the others and the cursor opens one row below it.
 - Add `"layout": "tree"` (#33), which groups the rows under their workspace
   with `├─`/`└─` branches, as Herdr's Go to picker does, while keeping the
   preview. Groups follow Herdr's workspace order, or their best match while
